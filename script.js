@@ -1,482 +1,501 @@
 (() => {
   'use strict';
 
+  // The whole page is drawn on a small canvas, about 125 to 250 pixels wide,
+  // and scaled up like an early 1980s arcade screen. All positions below are
+  // in those big "game pixels".
+
   const root = document.documentElement;
   const canvas = document.getElementById('sky');
   const ctx = canvas.getContext('2d');
-  const greeting = document.getElementById('greeting');
-  const year = document.getElementById('year');
-  const names = document.getElementById('names');
-  const hint = document.getElementById('hint');
   const motion = root.classList.contains('motion');
-
-  const TAU = Math.PI * 2;
-  const GOLD = '#ffbf1f';
-  const WHITE = '#ffffff';
-  const CONFETTI_COLORS = [GOLD, GOLD, GOLD, WHITE, WHITE, '#ff4a1c', '#2f6bff', '#ff8fc7'];
-  const FIREWORK_COLORS = [GOLD, GOLD, WHITE, '#ff4a1c', '#2f6bff', '#ff8fc7'];
+  const TEXT = {
+    greeting: document.getElementById('greeting').textContent,
+    names: document.getElementById('names').textContent,
+    hint: document.getElementById('hint').textContent,
+  };
 
   const rand = (min, max) => min + Math.random() * (max - min);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const clamp01 = (n) => Math.min(Math.max(n, 0), 1);
 
-  let width = 0;
-  let height = 0;
-  let maxParticles = 0;
-  let time = 0; // seconds of visible playback; stands still while the tab is hidden
+  // ---- Palette: each color fades in hard steps, as the old hardware did ----
 
-  // ---- Stars (positions are fractions, so they survive a resize) ----
+  const GOLD = ['#ffc400', '#b36b00', '#5c3000'];
+  const WHITE = ['#ffffff', '#9a9a9a', '#444444'];
+  const RED = ['#ff2a2a', '#a80000', '#500000'];
+  const CYAN = ['#00e5ff', '#0080a8', '#003850'];
+  const PINK = ['#ff4fd8', '#a01c88', '#4c0840'];
+  const GREEN = ['#2bff4f', '#00a020', '#004c10'];
+  const FIREWORKS = [GOLD, GOLD, RED, CYAN, PINK, GREEN];
+  const CONFETTI = [GOLD, GOLD, GOLD, WHITE, RED, CYAN, PINK, GREEN];
+  const YEAR_BANDS = ['#ffffff', '#fff08a', '#ffe03a', '#ffc400', '#ffc400', '#ffa800', '#ff8800', '#ff6a00'];
+  const GROUND = '#1414a8';
+  const BUILDING = '#0c0c6e';
+  const HINT = ['#8c8cff', '#5050d8', '#2c2cb8'];
 
-  const stars = Array.from({ length: 80 }, () => ({
-    x: Math.random(),
-    y: Math.random(),
-    size: rand(0.5, 1.4),
-    alpha: rand(0.15, 0.5),
-    speed: rand(0.4, 1.1),
-    phase: rand(0, TAU),
-  }));
+  const shade = (ramp, t) => ramp[Math.min(Math.floor(clamp01(t) * 3), 2)];
 
-  function drawStars() {
-    const fadeIn = motion ? Math.min(time / 1.2, 1) : 1;
-    ctx.fillStyle = '#fff';
-    for (const s of stars) {
-      ctx.globalAlpha = s.alpha * fadeIn * (0.6 + 0.4 * Math.sin(time * s.speed + s.phase));
-      ctx.beginPath();
-      ctx.arc(s.x * width, s.y * height, s.size, 0, TAU);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
+  // ---- Font: capitals are 7 rows tall, descenders hang 2 rows below ----
 
-  // ---- The year, as a dot matrix ----
-
-  const COLS = 15; // dots per digit
-  const ROWS = 24;
-  const GAP = 2; // empty columns between digits
-  const TAPE = ROWS + 3; // distance the last digit scrolls from 6 to 7
-
-  // Digits are drawn as thick strokes in a 100 x 160 box, so they look the
-  // same on every device whatever fonts it has.
-  const GLYPHS = {
-    0: (c) => {
-      c.moveTo(15, 50);
-      c.arc(50, 50, 35, Math.PI, 0);
-      c.arc(50, 110, 35, 0, Math.PI);
-      c.closePath();
-    },
-    2: (c) => {
-      c.moveTo(15, 56);
-      c.arc(50, 50, 35, Math.PI, TAU * 0.11);
-      c.lineTo(22, 145);
-      c.lineTo(100, 145);
-    },
-    6: (c) => {
-      c.arc(50, 110, 35, 0, TAU);
-      c.moveTo(19.7, 92.5);
-      c.lineTo(78.9, -10);
-    },
-    7: (c) => {
-      c.moveTo(0, 15);
-      c.lineTo(79, 15);
-      c.lineTo(27, 170);
-    },
+  const LOW = ['', ''];
+  const FONT = {
+    H: ['##...##', '##...##', '##...##', '#######', '##...##', '##...##', '##...##'],
+    N: ['##...##', '###..##', '####.##', '#######', '##.####', '##..###', '##...##'],
+    Y: ['##..##', '##..##', '##..##', '.####.', '..##..', '..##..', '..##..'],
+    M: ['##...##', '###.###', '#######', '#######', '##.#.##', '##...##', '##...##'],
+    S: ['.#####.', '##...##', '##.....', '.#####.', '.....##', '##...##', '.#####.'],
+    '&': ['..###..', '.##.##.', '..###..', '.###.##', '##.###.', '##..##.', '.###.##'],
+    a: [...LOW, '.####.', '....##', '.#####', '##..##', '.#####'],
+    c: [...LOW, '.####.', '##..##', '##....', '##..##', '.####.'],
+    e: [...LOW, '.####.', '##..##', '######', '##....', '.####.'],
+    h: ['##....', '##....', '#####.', '##..##', '##..##', '##..##', '##..##'],
+    i: ['##', '..', '##', '##', '##', '##', '##'],
+    n: [...LOW, '#####.', '##..##', '##..##', '##..##', '##..##'],
+    o: [...LOW, '.####.', '##..##', '##..##', '##..##', '.####.'],
+    p: [...LOW, '#####.', '##..##', '##..##', '##..##', '#####.', '##....', '##....'],
+    r: [...LOW, '##.##', '###.#', '##...', '##...', '##...'],
+    t: ['.##..', '.##..', '#####', '.##..', '.##..', '.##..', '..###'],
+    u: [...LOW, '##..##', '##..##', '##..##', '##..##', '.#####'],
+    w: [...LOW, '##...##', '##.#.##', '#######', '#######', '.##.##.'],
+    y: [...LOW, '##..##', '##..##', '##..##', '##..##', '.#####', '....##', '.####.'],
   };
 
-  // How much of each grid cell the digit covers, 0 to 1.
-  function rasterize(digit) {
-    const cell = 10;
-    const off = document.createElement('canvas');
-    off.width = COLS * cell;
-    off.height = ROWS * cell;
-    const c = off.getContext('2d', { willReadFrequently: true });
-    c.scale(off.width / 100, off.height / 160);
-    c.lineWidth = 30;
-    c.beginPath();
-    GLYPHS[digit](c);
-    c.stroke();
-    const { data } = c.getImageData(0, 0, off.width, off.height);
-    const cover = new Float32Array(COLS * ROWS);
-    for (let y = 0; y < off.height; y++) {
-      for (let x = 0; x < off.width; x++) {
-        const at = Math.floor(y / cell) * COLS + Math.floor(x / cell);
-        cover[at] += data[(y * off.width + x) * 4 + 3] / 255 / (cell * cell);
-      }
-    }
-    return cover;
-  }
+  const DIGITS = {
+    2: ['.####.', '##..##', '....##', '...##.', '..##..', '.##...', '##....', '######'],
+    0: ['.####.', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##', '.####.'],
+    6: ['.####.', '##..##', '##....', '#####.', '##..##', '##..##', '##..##', '.####.'],
+    7: ['######', '##..##', '....##', '...##.', '..##..', '..##..', '..##..', '..##..'],
+  };
 
-  const [zero, two, six, seven] = [0, 2, 6, 7].map(rasterize);
-  let dots = [];
-  let pitch = 0;
-  let textBox = { left: 0, top: 0, right: 0, bottom: 0 };
-
-  function layoutYear() {
-    const box = year.getBoundingClientRect();
-    pitch = box.width / (COLS * 4 + GAP * 3);
-    dots = [];
-    [two, zero, two, null].forEach((cover, place) => {
-      for (let row = 0; row < ROWS; row++) {
-        for (let col = 0; col < COLS; col++) {
-          const fill = cover ? cover[row * COLS + col] : 0;
-          if (cover && fill < 0.12) continue;
-          const gridX = place * (COLS + GAP) + col;
-          dots.push({
-            homeX: box.left + (gridX + 0.5) * pitch,
-            homeY: box.top + (row + 0.5) * pitch,
-            dx: 0, dy: 0, vx: 0, vy: 0,
-            row, col, fill,
-            rolls: !cover,
-            delay: gridX * 0.004 + Math.random() * 0.06,
-          });
-        }
+  // Text as a list of lit pixels, centered on the screen.
+  function setText(text, top) {
+    const pixels = [];
+    let x = 0;
+    [...text].forEach((letter, index) => {
+      if (letter === ' ') {
+        x += 4;
+        return;
       }
+      const glyph = FONT[letter];
+      glyph.forEach((line, row) => {
+        [...line].forEach((dot, col) => {
+          if (dot === '#') pixels.push({ x: x + col, y: top + row, index });
+        });
+      });
+      x += Math.max(...glyph.map((line) => line.length)) + 1;
     });
-    textBox = {
-      left: box.left,
-      right: box.right,
-      top: greeting.getBoundingClientRect().top,
-      bottom: names.getBoundingClientRect().bottom,
-    };
+    const left = Math.round((width - x + 1) / 2);
+    for (const p of pixels) p.x += left;
+    return pixels;
   }
 
-  // The last digit's grid stays put while the 6 and then the 7 scroll up through it.
-  function rollingFill(dot, scroll) {
-    const sample = (row) => {
-      if (row < ROWS) return six[row * COLS + dot.col];
-      return row >= TAPE ? seven[(row - TAPE) * COLS + dot.col] || 0 : 0;
+  // ---- Layout ----
+
+  let scale = 1; // device pixels per game pixel
+  let dpr = 1;
+  let width = 0;
+  let height = 0;
+  let groundY = 0;
+  let maxParticles = 0;
+  let time = motion ? 0 : 60; // seconds of visible playback; stops while the tab is hidden
+  let greeting, names, hint, year, silos, buildings, stars, solid;
+  let confetti = [];
+  let sparks = [];
+  let missiles = [];
+  let blasts = [];
+
+  function layout() {
+    dpr = window.devicePixelRatio || 1;
+    const fullWidth = window.innerWidth * dpr;
+    const fullHeight = window.innerHeight * dpr;
+    scale = Math.max(1, Math.floor(Math.min(fullWidth / 124, fullHeight / 140)));
+    width = Math.ceil(fullWidth / scale);
+    height = Math.ceil(fullHeight / scale);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.style.width = `${(width * scale) / dpr}px`;
+    canvas.style.height = `${(height * scale) / dpr}px`;
+    root.style.setProperty('--px', `${scale / dpr}px`);
+    maxParticles = width < 180 ? 320 : 480;
+
+    const safe = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    groundY = height - 13 - Math.ceil((safe * dpr) / scale);
+
+    // Block sizes for the year: taller digits when there is height to fill.
+    const blockW = Math.min(Math.floor((width - 10) / 27), 6);
+    const blockH = height > width * 1.3 ? 6 : 5;
+    const gap = 8;
+    const total = 9 + gap + blockH * 8 + gap + 7;
+    const top = Math.round((groundY - 14 - total) / 2);
+    year = {
+      blockW,
+      blockH,
+      height: blockH * 8,
+      left: Math.round((width - blockW * 27) / 2),
+      top: top + 9 + gap,
     };
-    const at = dot.row + scroll;
-    const whole = Math.floor(at);
-    return sample(whole) * (1 - at + whole) + sample(whole + 1) * (at - whole);
+    greeting = setText(TEXT.greeting, top);
+    names = setText(TEXT.names, year.top + year.height + gap);
+    hint = setText(TEXT.hint, groundY + 2);
+
+    silos = [0.1, 0.5, 0.9].map((at) => Math.round(width * at));
+    buildings = [];
+    const tallest = Math.min(24, groundY - (year.top + year.height + gap + 7) - 6);
+    for (let x = -3; x < width;) {
+      const w = Math.round(rand(7, 14));
+      if (!silos.some((s) => x < s + 6 && x + w > s - 6)) {
+        const h = Math.round(rand(0.3, 1) * tallest);
+        const windows = [];
+        for (let wy = groundY - h + 2; wy < groundY - 1; wy += 3) {
+          for (let wx = x + 2; wx < x + w - 1; wx += 2) {
+            if (Math.random() < 0.35) windows.push([wx, wy]);
+          }
+        }
+        buildings.push({ x, y: groundY - h, w, h, windows });
+      }
+      x += w + (Math.random() < 0.3 ? 2 : 0);
+    }
+
+    stars = Array.from({ length: Math.round((width * height) / 420) }, () => ({
+      x: Math.floor(Math.random() * width),
+      y: Math.floor(Math.random() * groundY),
+      speed: rand(0.3, 0.9),
+      phase: rand(0, 6.28),
+    }));
+
+    // Where confetti can land: on the year, the rooftops and the ground.
+    solid = new Uint8Array(width * height);
+    const fill = (x, y, w, h) => {
+      for (let py = Math.max(y, 0); py < Math.min(y + h, height); py++) {
+        for (let px = Math.max(x, 0); px < Math.min(x + w, width); px++) solid[py * width + px] = 1;
+      }
+    };
+    for (const b of buildings) fill(b.x, b.y, b.w, b.h);
+    eachBlock((x, y) => fill(x, y, blockW, blockH));
+    fill(0, groundY, width, height - groundY);
+
+    confetti = [];
+    sparks = [];
+    missiles = [];
+    blasts = [];
+  }
+
+  function eachBlock(visit, last = 7, shift = 0, place = null) {
+    [2, 0, 2, last].forEach((digit, i) => {
+      if (place !== null && i !== place) return;
+      DIGITS[digit].forEach((line, row) => {
+        [...line].forEach((dot, col) => {
+          if (dot === '#') {
+            visit(year.left + (i * 7 + col) * year.blockW, year.top + row * year.blockH + shift, row, i * 7 + col);
+          }
+        });
+      });
+    });
+  }
+
+  // ---- Scenery and text ----
+
+  const dot = (x, y, color, w = 1, h = 1) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  };
+
+  function drawStars() {
+    const fadeIn = clamp01(time / 1.2);
+    for (const s of stars) {
+      const glow = fadeIn * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
+      if (glow > 0.15) dot(s.x, s.y, glow > 0.75 ? '#8a8a8a' : glow > 0.45 ? '#5a5a5a' : '#333333');
+    }
+  }
+
+  function drawCity() {
+    // Rises into place with the stars.
+    const sink = Math.round((1 - clamp01(time / 0.8)) * 40);
+    for (const b of buildings) {
+      dot(b.x, b.y + sink, BUILDING, b.w, b.h);
+      for (const [x, y] of b.windows) dot(x, y + sink, GOLD[1]);
+    }
+    for (const x of silos) {
+      dot(x - 1, groundY - 4 + sink, GOLD[0], 2, 2);
+      dot(x - 3, groundY - 2 + sink, GOLD[0], 6, 2);
+    }
+    dot(0, groundY + sink, GROUND, width, height - groundY);
+  }
+
+  function drawGreeting() {
+    for (const p of greeting) {
+      const t = (time - 0.5 - p.index * 0.045) / 0.35;
+      if (t < 0) continue;
+      const rise = Math.round((1 - clamp01(t)) ** 2 * 7);
+      dot(p.x, p.y + rise, shade(WHITE, 1 - t));
+    }
+  }
+
+  function yearColor(row) {
+    // The color bands roll through the digits: twice on landing, then now and then.
+    let steps = 0;
+    if (motion && time >= 2.5) {
+      const since = time - 2.5;
+      const sweep = since % 6;
+      if (since < 1.2) steps = Math.floor((since / 1.2) * 16);
+      else if (since > 6 && sweep < 0.8) steps = Math.floor(sweep * 10);
+    }
+    return YEAR_BANDS[(((row - steps) % 8) + 8) % 8];
   }
 
   function drawYear() {
-    const t = Math.min(Math.max((time - 2) / 0.5, 0), 1);
-    const eased = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-    const scroll = motion ? eased * TAPE : TAPE;
-    const calm = [];
-    const struck = [];
-    for (const d of dots) {
-      const fill = d.rolls ? rollingFill(d, scroll) : d.fill;
-      const shown = motion ? Math.min(Math.max((time - 1.5 - d.delay) / 0.14, 0), 1) : 1;
-      if (fill < 0.12 || !shown) continue;
-      const push = Math.hypot(d.dx, d.dy) / pitch;
-      const r = pitch * 0.45 * Math.sqrt(fill) * shown * (1 + Math.min(push * 0.12, 0.35));
-      (push > 0.9 ? struck : calm).push([d.homeX + d.dx, d.homeY + d.dy, r]);
+    const wipe = ((time - 1.5) / 0.25) * 27;
+    if (wipe < 0) return;
+    const { blockW, blockH, top, height: tall } = year;
+    const block = (x, y, row, col) => {
+      if (col > wipe) return;
+      const from = Math.max(y, top);
+      const to = Math.min(y + blockH, top + tall);
+      if (to > from) dot(x, from, yearColor(row), blockW, to - from);
+    };
+    for (const place of [0, 1, 2]) eachBlock(block, 7, 0, place);
+
+    // The last digit rolls like a mechanical score counter.
+    const t = clamp01((time - 2) / 0.5);
+    const eased = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    const travel = tall + blockH;
+    const shift = Math.round(eased * travel);
+    if (t < 1) eachBlock(block, 6, -shift, 3);
+    if (t > 0) eachBlock(block, 7, travel - shift, 3);
+  }
+
+  function drawNames() {
+    const t = (time - 3) / 0.5;
+    if (t < 0) return;
+    const glint = motion ? ((time - 3.3) % 4) * 90 : -99;
+    const left = names[0].x;
+    for (const p of names) {
+      const lit = Math.abs(p.x - left + (p.y - names[0].y) - glint) < 4;
+      dot(p.x, p.y, lit ? '#ffffff' : shade(GOLD, 1 - t));
     }
-    ctx.globalAlpha = 1;
-    for (const [color, group] of [[GOLD, calm], [WHITE, struck]]) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      for (const [x, y, r] of group) {
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, TAU);
+  }
+
+  let tappedAt = null;
+
+  function drawHint() {
+    if (!motion || time < 3.5) return;
+    const gone = tappedAt === null ? 0 : (time - Math.max(tappedAt, 3.5)) / 0.6;
+    if (gone >= 1 || (tappedAt !== null && tappedAt < 3.5)) return;
+    const color = tappedAt === null ? shade(HINT, 1 - (time - 3.5) / 0.6) : shade(HINT, gone);
+    for (const p of hint) dot(p.x, p.y, color);
+  }
+
+  // ---- Effects ----
+
+  // With drag k a particle travels about v / k, so speeds are set from the
+  // distance to cover and the burst fills any screen shape.
+  const DRAG = 2.5;
+
+  function addConfetti(x, y, vx, vy, gravity) {
+    confetti.push({ x, y, vx, vy, gravity, ramp: pick(CONFETTI), tumble: rand(0, 4), spin: rand(4, 9), rest: null });
+    if (confetti.length > maxParticles / 2) confetti.shift();
+  }
+
+  function sideBurst() {
+    const perSide = Math.floor(maxParticles / 4);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < perSide; i++) {
+        addConfetti(
+          side < 0 ? -2 : width + 2,
+          height * rand(0.55, 0.75),
+          -side * width * rand(0.05, 0.65) * DRAG,
+          -height * rand(0.25, 0.8) * DRAG,
+          rand(60, 110)
+        );
       }
-      ctx.fill();
     }
   }
 
-  function resize() {
-    // Above 2x the extra pixels cost a lot and are not visible.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    maxParticles = Math.min(width, height) < 600 ? 350 : 700;
-    layoutYear();
-    drawStars();
-    drawYear();
+  function explode({ x1: x, y1: y, tap, ramp }) {
+    blasts.push({ x, y, age: 0, size: tap ? 9 : 7, ramp });
+    const reach = Math.max(34, Math.min(width, height) * 0.28);
+    for (const [ring, count] of [[1, 24], [0.65, 16], [0.32, 8]]) {
+      for (let i = 0; i < count; i++) {
+        const angle = ((i + ring) / count) * Math.PI * 2;
+        const speed = reach * ring * DRAG;
+        sparks.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          age: 0,
+          life: rand(0.9, 1.4),
+          ramp: ring < 0.5 ? WHITE : ramp,
+          size: ring === 1 && width > 180 ? 2 : 1,
+        });
+      }
+    }
+    if (sparks.length > maxParticles / 2) sparks.splice(0, sparks.length - maxParticles / 2);
+
+    // Knock loose any confetti that had settled nearby.
+    for (const c of confetti) {
+      const dx = c.x - x;
+      const dy = c.y - y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (c.rest !== null && dist < reach) {
+        c.rest = null;
+        c.vx = (dx / dist) * 60;
+        c.vy = -rand(50, 110);
+      }
+    }
+    if (tap) {
+      for (let i = 0; i < 24; i++) {
+        const angle = rand(0, Math.PI * 2);
+        const speed = rand(20, 110);
+        addConfetti(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 45, rand(60, 100));
+      }
+    }
   }
 
-  root.classList.add('dots'); // the canvas takes over from the plain text year
-  window.addEventListener('resize', resize);
-  resize();
+  function launch(x, y, tap) {
+    const from = silos.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+    missiles.push({
+      x0: tap ? from : pick(silos), y0: groundY - 5,
+      x1: x, y1: y,
+      age: 0,
+      life: tap ? 0.16 : 0.8,
+      tap,
+      ramp: pick(FIREWORKS),
+    });
+  }
+
+  function stepMissiles(dt) {
+    const landed = [];
+    missiles = missiles.filter((m) => {
+      m.age += dt;
+      if (m.age >= m.life) {
+        landed.push(m);
+        return false;
+      }
+      const t = m.age / m.life;
+      const dx = (m.x1 - m.x0) * t;
+      const dy = (m.y1 - m.y0) * t;
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+      for (let i = 0; i < steps; i++) dot(m.x0 + (dx * i) / steps, m.y0 + (dy * i) / steps, m.ramp[1]);
+      dot(m.x0 + dx, m.y0 + dy, '#ffffff', 2, 2);
+      for (const d of [-2, -1, 1, 2]) { // target marker
+        dot(m.x1 + d, m.y1 + d, m.ramp[0]);
+        dot(m.x1 + d, m.y1 - d, m.ramp[0]);
+      }
+      return true;
+    });
+    landed.forEach(explode);
+  }
+
+  function stepBlasts(dt) {
+    blasts = blasts.filter((b) => {
+      b.age += dt;
+      const t = b.age / 0.5;
+      if (t >= 1) return false;
+      const r = Math.round(b.size * Math.sin(Math.PI * Math.sqrt(t)));
+      const color = t < 0.25 ? '#ffffff' : b.ramp[t < 0.7 ? 0 : 1];
+      for (let dy = -r; dy <= r; dy++) {
+        const half = Math.min(r, Math.floor(r * 1.4) - Math.abs(dy)); // octagon
+        dot(b.x - half, b.y + dy, color, half * 2 + 1);
+      }
+      return true;
+    });
+  }
+
+  function stepSparks(dt) {
+    const slow = Math.exp(-DRAG * dt);
+    sparks = sparks.filter((s) => {
+      s.age += dt;
+      if (s.age >= s.life) return false;
+      s.vx *= slow;
+      s.vy = s.vy * slow + 18 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      dot(s.x, s.y, shade(s.ramp, (s.age / s.life) * 1.5 - 0.5), s.size, s.size);
+      return true;
+    });
+  }
+
+  const isSolid = (x, y) => x >= 0 && x < width && y >= 0 && y < height && solid[y * width + x] === 1;
+
+  function stepConfetti(dt) {
+    const slow = Math.exp(-DRAG * dt);
+    confetti = confetti.filter((c) => {
+      if (c.rest !== null) {
+        c.rest -= dt;
+        dot(c.x, c.y, shade(c.ramp, 1 - c.rest));
+        return c.rest > 0;
+      }
+      c.vx *= slow;
+      c.vy = c.vy * slow + c.gravity * dt;
+      c.tumble += c.spin * dt;
+      c.x += (c.vx + Math.sin(c.tumble * 0.5) * 5) * dt;
+      const before = Math.floor(c.y);
+      c.y += c.vy * dt;
+      const column = Math.floor(c.x);
+      for (let row = before + 1; row <= Math.floor(c.y); row++) {
+        if (isSolid(column, row) && !isSolid(column, row - 1)) {
+          c.x = column;
+          c.y = row - 1;
+          c.vx = c.vy = 0;
+          c.rest = rand(4, 10);
+          break;
+        }
+      }
+      const face = Math.floor(c.tumble) % 4; // flat, edge-on, upright, edge-on
+      dot(c.x, c.y, c.ramp[face % 2], face === 0 ? 2 : 1, face === 2 ? 2 : 1);
+      return c.y < height;
+    });
+  }
+
+  // ---- Sequence and loop ----
+
+  let burstDone = false;
+  let nextRocket = 3.5;
+  let nextFlake = 3.5;
+
+  function runSequence() {
+    if (!burstDone && time >= 2.5) {
+      burstDone = true;
+      sideBurst();
+    }
+    if (time >= nextRocket) {
+      launch(width * rand(0.1, 0.9), height * rand(0.08, 0.5), false);
+      nextRocket = time + rand(1, 2);
+    }
+    if (time >= nextFlake) {
+      addConfetti(rand(0, width), -2, 0, 20, rand(40, 65));
+      nextFlake = time + rand(0.12, 0.3);
+    }
+  }
+
+  function draw(dt) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+    drawStars();
+    drawCity();
+    stepMissiles(dt);
+    stepBlasts(dt);
+    stepSparks(dt);
+    stepConfetti(dt);
+    drawGreeting(); // text last, so the effects always pass behind it
+    drawYear();
+    drawNames();
+    drawHint();
+  }
+
+  root.classList.add('arcade');
+  layout();
+  draw(0);
+  window.addEventListener('resize', () => {
+    layout();
+    draw(0);
+  });
 
   // A changed motion setting means a different page; start over with it.
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => location.reload());
 
   if (!motion) return;
-
-  // ---- Shockwaves through the year ----
-
-  const WAVE_SPEED = 1100;
-  let waves = [];
-  let pointer = null;
-
-  function shock(x, y, power) {
-    waves.push({ x, y, power, front: 0 });
-  }
-
-  function stepYear(dt) {
-    const reach = pitch * 7;
-    const stiffness = 130;
-    const damping = Math.exp(-7 * dt);
-    for (const w of waves) {
-      w.from = w.front;
-      w.front += WAVE_SPEED * dt;
-    }
-    for (const d of dots) {
-      const x = d.homeX + d.dx;
-      const y = d.homeY + d.dy;
-      for (const w of waves) {
-        const dist = Math.hypot(d.homeX - w.x, d.homeY - w.y) || 1;
-        if (dist < w.from || dist >= w.front) continue;
-        const kick = (w.power * pitch) / (1 + dist / (pitch * 22));
-        d.vx += ((d.homeX - w.x) / dist) * kick;
-        d.vy += ((d.homeY - w.y) / dist) * kick;
-      }
-      if (pointer) {
-        const dist = Math.hypot(x - pointer.x, y - pointer.y) || 1;
-        if (dist < reach) {
-          const force = (1 - dist / reach) * pitch * 900 * dt;
-          d.vx += ((x - pointer.x) / dist) * force;
-          d.vy += ((y - pointer.y) / dist) * force;
-        }
-      }
-      d.vx = (d.vx - d.dx * stiffness * dt) * damping;
-      d.vy = (d.vy - d.dy * stiffness * dt) * damping;
-      d.dx += d.vx * dt;
-      d.dy += d.vy * dt;
-    }
-    waves = waves.filter((w) => w.front < width + height);
-  }
-
-  // Particles shrink as they pass the text, which keeps it readable
-  // without a shadow or a dark panel behind it.
-  function sizeNearText(x, y) {
-    const outside = Math.max(textBox.left - x, x - textBox.right, textBox.top - y, y - textBox.bottom, 0);
-    const full = maxParticles > 400 ? 1.6 : 1; // bigger pieces on bigger screens
-    return full * (0.5 + 0.5 * Math.min(outside / 60, 1));
-  }
-
-  // ---- Particles ----
-
-  let particles = []; // confetti and sparks, oldest first
-  let rockets = [];
-
-  function add(particle) {
-    particles.push(particle);
-  }
-
-  // Over the cap, the oldest go first so a new burst is always complete.
-  function enforceCap() {
-    if (particles.length > maxParticles) {
-      particles.splice(0, particles.length - maxParticles);
-    }
-  }
-
-  function addConfetti(x, y, vx, vy, gravity, life) {
-    add({
-      confetti: true,
-      x, y, vx, vy, gravity, life,
-      drag: 2.5,
-      age: 0,
-      color: pick(CONFETTI_COLORS),
-      disc: Math.random() < 0.6,
-      w: rand(3, 4.5),
-      h: rand(10, 16),
-      r: rand(3, 5.5),
-      angle: rand(0, TAU),
-      spin: rand(-4, 4),
-      flip: rand(0, TAU),
-      flipSpeed: rand(5, 11),
-      sway: rand(10, 35),
-    });
-  }
-
-  // With drag k a particle travels about v / k, so speeds are set from the
-  // distance to cover and the burst fills any screen shape.
-  function sideBurst() {
-    const perSide = Math.round(maxParticles * 0.2);
-    for (const side of [-1, 1]) {
-      const x = side < 0 ? -10 : width + 10;
-      for (let i = 0; i < perSide; i++) {
-        addConfetti(
-          x,
-          height * rand(0.6, 0.75),
-          -side * width * rand(0.08, 0.65) * 2.5,
-          -height * rand(0.2, 0.8) * 2.5,
-          rand(350, 550),
-          rand(3.5, 5.5)
-        );
-      }
-    }
-    enforceCap();
-  }
-
-  function explode(x, y, power = 14) {
-    const radius = Math.max(120, Math.min(width, height) * 0.32);
-    const color = pick(FIREWORK_COLORS);
-    const core = color === WHITE ? GOLD : WHITE;
-    const turn = rand(0, TAU);
-    const rings = maxParticles > 400 ? [[1, 32], [0.68, 24], [0.36, 14]] : [[1, 26], [0.66, 18], [0.34, 10]];
-    rings.forEach(([scale, count], ring) => {
-      for (let i = 0; i < count; i++) {
-        const angle = turn + ((i + ring / 2) / count) * TAU;
-        const speed = radius * 2.8 * scale;
-        add({
-          confetti: false,
-          x, y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          gravity: 50,
-          drag: 2.8,
-          age: 0,
-          life: 1.1 + scale * 0.35 + rand(0, 0.15),
-          color: ring === 2 ? core : color,
-          r: 2.2 + scale * 2,
-        });
-      }
-    });
-    shock(x, y, power);
-    enforceCap();
-  }
-
-  function launchRocket() {
-    const x = width * rand(0.1, 0.9);
-    rockets.push({
-      x,
-      fromX: x + rand(-40, 40),
-      y: height * rand(0.1, 0.55),
-      age: 0,
-      life: rand(0.6, 0.85),
-    });
-  }
-
-  function tapBurst(x, y) {
-    explode(x, y, 48);
-    for (let i = 0; i < 28; i++) {
-      const angle = rand(0, TAU);
-      const speed = rand(100, 480);
-      addConfetti(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed - 200, rand(300, 480), rand(2, 3.5));
-    }
-    enforceCap();
-  }
-
-  // ---- Update and draw ----
-
-  function stepRockets(dt) {
-    ctx.strokeStyle = WHITE;
-    ctx.lineWidth = 2;
-    rockets = rockets.filter((r) => {
-      r.age += dt;
-      if (r.age >= r.life) {
-        explode(r.x, r.y);
-        return false;
-      }
-      const at = (t) => {
-        const eased = 1 - (1 - t) ** 2;
-        return [r.fromX + (r.x - r.fromX) * eased, height + (r.y - height) * eased];
-      };
-      const t = r.age / r.life;
-      ctx.globalAlpha = 0.8 * (1 - t * 0.6);
-      ctx.beginPath();
-      ctx.moveTo(...at(Math.max(0, t - 0.08)));
-      ctx.lineTo(...at(t));
-      ctx.stroke();
-      return true;
-    });
-  }
-
-  function drawConfetti(p) {
-    const size = sizeNearText(p.x, p.y) * Math.min(1, (p.life - p.age) / 0.6);
-    const tumble = Math.max(Math.abs(Math.cos(p.flip)), 0.08);
-    ctx.fillStyle = p.color;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle);
-    ctx.scale(size, size * tumble);
-    if (p.disc) {
-      ctx.beginPath();
-      ctx.arc(0, 0, p.r, 0, TAU);
-      ctx.fill();
-    } else {
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-    }
-    ctx.restore();
-  }
-
-  function drawSpark(p) {
-    const size = p.r * (1 - (p.age / p.life) ** 3) * sizeNearText(p.x, p.y);
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, size, 0, TAU);
-    ctx.fill();
-  }
-
-  function stepParticles(dt) {
-    particles = particles.filter((p) => {
-      p.age += dt;
-      const slow = Math.exp(-p.drag * dt);
-      p.vx *= slow;
-      p.vy = p.vy * slow + p.gravity * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      if (p.age >= p.life || p.y > height + 20) return false;
-
-      if (p.confetti) {
-        p.angle += p.spin * dt;
-        p.flip += p.flipSpeed * dt;
-        p.x += Math.sin(p.flip * 0.4) * p.sway * dt;
-        drawConfetti(p);
-      } else {
-        drawSpark(p);
-      }
-      return true;
-    });
-  }
-
-  // ---- Sequence ----
-
-  function splitLetters(element) {
-    const letters = [...element.textContent];
-    element.textContent = '';
-    letters.forEach((letter, i) => {
-      if (letter === ' ') {
-        element.append(' ');
-        return;
-      }
-      const span = document.createElement('span');
-      span.textContent = letter;
-      span.style.setProperty('--i', i);
-      element.append(span);
-    });
-  }
-
-  splitLetters(greeting);
-  splitLetters(names);
-  layoutYear();
-
-  let tapped = false;
-  const beats = [
-    [0.5, () => greeting.classList.add('on')],
-    // drawYear runs 2026 in at 1.5 and rolls it over from 2.0 to 2.5.
-    [2.5, () => {
-      const last = year.getBoundingClientRect();
-      shock(last.right - pitch * COLS / 2, last.top + last.height / 2, 40);
-      sideBurst();
-    }],
-    [3.0, () => names.classList.add('on')],
-    [3.5, () => { if (!tapped) hint.classList.add('on'); }],
-  ];
-  let nextRocket = 3.5;
-  let nextFlake = 3.5;
-
-  function runSequence() {
-    while (beats.length && time >= beats[0][0]) beats.shift()[1]();
-    if (time >= nextRocket) {
-      launchRocket();
-      nextRocket = time + rand(1, 2);
-    }
-    if (time >= nextFlake) {
-      addConfetti(rand(0, width), -15, 0, 60, rand(170, 280), 30);
-      enforceCap();
-      nextFlake = time + rand(0.12, 0.3);
-    }
-  }
-
-  // ---- Loop ----
 
   let frameId = 0;
   let last = 0;
@@ -486,41 +505,23 @@
     last = now;
     time += dt;
     runSequence();
-    ctx.clearRect(0, 0, width, height);
-    drawStars();
-    stepRockets(dt);
-    ctx.globalAlpha = 1;
-    stepParticles(dt);
-    stepYear(dt);
-    drawYear();
+    draw(dt);
     frameId = requestAnimationFrame(frame);
   }
 
   function syncVisibility() {
     cancelAnimationFrame(frameId);
-    root.classList.toggle('paused', document.hidden);
-    if (!document.hidden) {
-      last = 0;
-      frameId = requestAnimationFrame(frame);
-    }
+    if (document.hidden) return;
+    last = 0;
+    frameId = requestAnimationFrame(frame);
   }
 
   document.addEventListener('visibilitychange', syncVisibility);
   syncVisibility();
 
-  const track = (event) => { pointer = { x: event.clientX, y: event.clientY }; };
-  const release = () => { pointer = null; };
-  window.addEventListener('pointermove', track);
-  window.addEventListener('pointerup', (event) => { if (event.pointerType !== 'mouse') release(); });
-  window.addEventListener('pointercancel', release);
-  root.addEventListener('pointerleave', release);
-
   window.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    tapBurst(event.clientX, event.clientY);
-    if (!tapped) {
-      tapped = true;
-      if (hint.classList.contains('on')) hint.classList.add('off');
-    }
+    launch((event.clientX * dpr) / scale, (event.clientY * dpr) / scale, true);
+    if (tappedAt === null) tappedAt = time;
   });
 })();

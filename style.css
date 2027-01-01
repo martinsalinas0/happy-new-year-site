@@ -1,4 +1,8 @@
-:root { --gold: #ffbf1f; }
+:root {
+  --gold: #ffc400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -10,19 +14,31 @@ html, body {
 }
 
 body {
+  padding-bottom: env(safe-area-inset-bottom); /* read by script.js to lift the ground */
   color: #fff;
-  font-family: "Helvetica Neue", Helvetica, Roboto, "Segoe UI", Arial, sans-serif;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
   font-weight: 700;
   text-align: center;
-  cursor: pointer;
-  touch-action: pinch-zoom;
+  cursor: crosshair;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-#sky { position: fixed; inset: 0; width: 100%; height: 100%; }
+/* A tiny canvas scaled up by whole device pixels; script.js sets its size. */
+#sky { position: fixed; top: 0; left: 0; image-rendering: pixelated; }
 
+/* CRT scanlines: one dark line per game pixel. */
+.arcade body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 67%, rgb(0 0 0 / .32) 0) 0 0 / 100% var(--px);
+}
+
+/* Plain text version: what screen readers get, and what shows without JavaScript. */
 main {
   position: fixed;
   inset: 0;
@@ -33,58 +49,10 @@ main {
   pointer-events: none;
 }
 
-h1 { display: flex; flex-direction: column; align-items: center; font-weight: inherit; }
+h1 { font-size: inherit; }
+#greeting, #names { font-size: clamp(1.5rem, 8vw, 5rem); line-height: 1.2; letter-spacing: -.02em; }
+#year { display: block; font-size: clamp(5rem, min(34vw, 42vh), 22rem); line-height: 1.1; letter-spacing: -.02em; }
+#year, #names { color: var(--gold); }
+#hint { position: fixed; inset: auto 0 1rem; display: none; }
 
-#greeting, #names {
-  font-size: clamp(1.6rem, min(9.5vw, 11vh), 5.5rem);
-  line-height: 1.1;
-  letter-spacing: -.04em;
-  white-space: pre;
-}
-
-#greeting span, #names span { display: inline-block; }
-#names { color: var(--gold); }
-
-/* script.js draws the year on the canvas inside this box: 66 x 24 dots. */
-#year {
-  --w: min(91vw, 125vh, 72rem);
-  display: block;
-  width: var(--w);
-  height: calc(var(--w) * 24 / 66);
-  margin: calc(var(--w) * .035) 0 calc(var(--w) * .03);
-  font-size: calc(var(--w) * .42);
-  line-height: calc(var(--w) * 24 / 66);
-  color: var(--gold);
-}
-
-.dots #year { color: transparent; }
-
-#hint {
-  position: fixed;
-  inset: auto 0 calc(1.25rem + env(safe-area-inset-bottom));
-  font-size: .85rem;
-  font-weight: 400;
-  color: rgb(255 255 255 / .5);
-  pointer-events: none;
-  display: none;
-}
-
-/* ---- Motion: script.js adds .on as each beat arrives ---- */
-
-.motion #greeting span, .motion #names, .motion #hint { opacity: 0; }
-.motion #hint { display: block; }
-
-.motion #greeting.on span {
-  animation: rise .45s calc(var(--i) * .042s) cubic-bezier(.2, .8, .3, 1) both;
-}
-.motion #names.on { animation: fade .6s ease-out both; }
-.motion #names.on span { animation: glint 4s calc(var(--i) * .06s) linear infinite; }
-.motion #hint.on { animation: fade 1s ease-out both; }
-.motion #hint.off { animation: fade-out .6s ease-out both; }
-
-.motion.paused * { animation-play-state: paused !important; }
-
-@keyframes rise { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes glint { 0%, 12%, 100% { color: var(--gold); } 5% { color: #fff; } }
+.arcade main { opacity: 0; }
