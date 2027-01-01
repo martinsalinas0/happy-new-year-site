@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Happy New Year 2027 | Martin &amp; Scout</title>
+  <meta name="description" content="A New Year's greeting from Martin &amp; Scout.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Happy New Year 2027 | Martin &amp; Scout">
+  <meta property="og:description" content="A New Year's greeting from Martin &amp; Scout.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎆</text></svg>">
+  <script>
+    // Without this class the page is the finished, still greeting (reduced motion or no JS).
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('motion');
+    }
+  </script>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <main>
+    <h1 aria-label="Happy New Year 2027">
+      <span id="greeting">Happy New Year</span>
+      <span id="year"><span class="digit">2</span><span class="digit">0</span><span class="digit">2</span><span class="slot"><span class="digit six">6</span><span class="digit seven">7</span></span></span>
+    </h1>
+    <p id="names">Martin &amp; Scout</p>
+  </main>
+  <p id="hint">tap anywhere</p>
+</body>
+</html>
