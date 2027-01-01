@@ -166,7 +166,7 @@
     u: '#8a5630',
   };
 
-  const PARTY_WAIT = 5; // seconds from the first tap to the music and Martin and Scout's entrance
+  const PARTY_WAIT = 3; // seconds from the first tap to the music and Martin and Scout's entrance
 
   const glyphWidth = (letter) => (letter === ' ' ? 4 : Math.max(...FONT[letter].map((line) => line.length)) + 1);
   const textWidth = (text) => [...text].reduce((sum, letter) => sum + glyphWidth(letter), -1);
