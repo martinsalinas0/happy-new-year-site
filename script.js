@@ -70,6 +70,46 @@
     7: ['######', '##..##', '....##', '...##.', '..##..', '..##..', '..##..', '..##..'],
   };
 
+  // ---- Scout, sitting: 20 x 23, drawn from her photo ----
+
+  const SCOUT = [
+    '......OOOOOOOO......',
+    '....OOBBBBBBBBOO....',
+    'OOOOBBBBBBBBBBBBOOOO',
+    'OBBBBBTTBBBBTTBBBBBO',
+    'OTBBBBTTBBBBTTBBBBTO',
+    '.OTOBBWKBBBBWKBBOTO.',
+    '..OOBBWKBBBBWKBBOO..',
+    '...OBTBMMMMMMBTBO...',
+    '...OTTBMKKKKMBTTO...',
+    '...OTTBMMKKMMBTTO...',
+    '....OTBGGMMGGBTO....',
+    '.....OBGGGGGGBO.....',
+    '.....OBBBBBBBBO.....',
+    '....OBBBBBBBBBBO....',
+    '....OBTTBBBBTTBO....',
+    '...OBBTTTBBTTTBBO...',
+    '...OBBBTTBBTTBBBO...',
+    '..OBBBBBBBBBBBBBBO..',
+    '..OTTBBTTBBTTBBTTO..',
+    '..OTTTBTTBBTTBTTTO..',
+    '..TTTTBTTBBTTBTTTT..',
+    '.TTTT.TTT..TTT.TTTT.',
+    '.TDTD.TDT..TDT.DTDT.',
+  ];
+  const SCOUT_COLORS = {
+    O: '#7d78a0', // outline, so black fur shows against a black sky
+    B: '#2f2b3d',
+    M: '#5d5870',
+    G: '#bdb8c4',
+    T: '#e8a850',
+    D: '#9a5f24',
+    W: '#ffffff',
+    K: '#000000',
+  };
+  const TAIL = [[[18, 19], [19, 18], [20, 17], [20, 16]], [[18, 19], [19, 19], [20, 18], [21, 18]]];
+  const SCOUT_WAIT = 10; // seconds after the first tap
+
   const glyphWidth = (letter) => (letter === ' ' ? 4 : Math.max(...FONT[letter].map((line) => line.length)) + 1);
   const textWidth = (text) => [...text].reduce((sum, letter) => sum + glyphWidth(letter), -1);
 
@@ -99,7 +139,8 @@
   let groundY = 0;
   let maxParticles = 0;
   let time = motion ? 0 : 60; // seconds of visible playback; stops while the tab is hidden
-  let greeting, names, hint, year, silos, buildings, stars, solid;
+  let greeting, names, hint, year, scout, silos, buildings, stars, solid;
+  let tappedAt = null; // time of the first tap
   let confetti = [];
   let sparks = [];
   let missiles = [];
@@ -145,6 +186,11 @@
     greeting = setText(TEXT.greeting, top);
     names = signOff.flatMap((line, i) => setText(line, year.top + year.height + gap + i * lineHeight));
     hint = setText(TEXT.hint, groundY + 2);
+
+    // Scout sits centered on the 7. If the greeting is in her way it moves up.
+    scout = { x: year.left + 24 * blockW - 10, y: year.top - SCOUT.length };
+    const greetingRight = Math.max(...greeting.map((p) => p.x));
+    scout.lift = greetingRight >= scout.x - 2 ? SCOUT.length + 3 - gap : 0;
 
     silos = [0.1, 0.5, 0.9].map((at) => Math.round(width * at));
     buildings = [];
@@ -230,12 +276,42 @@
     dot(0, groundY + sink, GROUND, width, height - groundY);
   }
 
+  // Seconds since Scout's entrance began; negative until then.
+  const scoutAge = () => {
+    if (!motion) return 60;
+    return tappedAt === null ? -1 : time - tappedAt - SCOUT_WAIT;
+  };
+
+  function drawScout() {
+    const age = scoutAge();
+    if (age < 0) return;
+    // Springs up from behind the 7, overshoots, and lands sitting on it.
+    const t = clamp01(age / 0.6);
+    const tall = SCOUT.length;
+    const drop = Math.round(t < 0.6 ? tall - (tall + 6) * Math.sin((t / 0.6) * (Math.PI / 2)) : -6 * (1 - ((t - 0.6) / 0.4) ** 2));
+    const put = (col, row, color) => {
+      const y = scout.y + row + drop;
+      if (y < year.top) dot(scout.x + col, y, color);
+    };
+    const wagging = motion && age % 5 < 2.5;
+    for (const [col, row] of TAIL[wagging ? Math.floor(age * 8) % 2 : 0]) put(col, row, SCOUT_COLORS.O);
+    const blinking = motion && age > 1 && age % 3.4 < 0.14;
+    SCOUT.forEach((line, row) => {
+      [...line].forEach((key, col) => {
+        if (key === '.') return;
+        const eye = (row === 5 || row === 6) && (key === 'W' || key === 'K');
+        put(col, row, SCOUT_COLORS[blinking && eye ? 'B' : key]);
+      });
+    });
+  }
+
   function drawGreeting() {
+    const lift = Math.round(scout.lift * clamp01((scoutAge() + 0.4) / 0.4));
     for (const p of greeting) {
       const t = (time - 0.5 - p.index * 0.045) / 0.35;
       if (t < 0) continue;
       const rise = Math.round((1 - clamp01(t)) ** 2 * 7);
-      dot(p.x, p.y + rise, shade(WHITE, 1 - t));
+      dot(p.x, p.y + rise - lift, shade(WHITE, 1 - t));
     }
   }
 
@@ -282,8 +358,6 @@
       dot(p.x, p.y, lit ? '#ffffff' : shade(GOLD, 1 - t));
     }
   }
-
-  let tappedAt = null;
 
   function drawHint() {
     if (!motion || time < 3.5) return;
@@ -533,6 +607,11 @@
     for (const note of [523, 659, 784, 1047]) beep(note, note, 0.9, 0.08, 0.6);
   }
 
+  function bark(delay) {
+    beep(420, 760, 0.05, 0.2, delay);
+    beep(760, 210, 0.11, 0.22, delay + 0.05);
+  }
+
   const cues = [
     ...[...TEXT.greeting].flatMap((letter, i) => (
       letter === ' ' ? [] : [[0.5 + i * 0.045, () => beep(330 + i * 40, 330 + i * 40, 0.05, 0.1)]]
@@ -553,6 +632,7 @@
   // ---- Sequence and loop ----
 
   let burstDone = false;
+  let scoutLanded = false;
   let nextRocket = 3.5;
   let nextFlake = 3.5;
 
@@ -561,6 +641,19 @@
     if (!burstDone && time >= 2.5) {
       burstDone = true;
       sideBurst();
+    }
+    if (!scoutLanded && scoutAge() >= 0) {
+      scoutLanded = true;
+      beep(200, 900, 0.3, 0.12); // boing
+      bark(0.65);
+      bark(0.95);
+      for (const c of confetti) { // sweep the confetti off her seat
+        if (c.rest !== null && c.x >= scout.x - 2 && c.x < scout.x + 24 && c.y < year.top) {
+          c.rest = null;
+          c.vx = rand(-60, 60);
+          c.vy = -rand(50, 100);
+        }
+      }
     }
     if (time >= nextRocket) {
       launch(width * rand(0.1, 0.9), height * rand(0.08, 0.5), false);
@@ -583,6 +676,7 @@
     stepConfetti(dt);
     drawGreeting(); // text last, so the effects always pass behind it
     drawYear();
+    drawScout();
     drawNames();
     drawHint();
   }
