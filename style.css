@@ -1,8 +1,4 @@
-:root {
-  --gold: #ffc93c;
-  --gold-light: #fff0b3;
-  --gold-deep: #d9901a;
-}
+:root { --gold: #ffbf1f; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -15,11 +11,11 @@ html, body {
 
 body {
   color: #fff;
-  font-family: "Avenir Next", "Segoe UI", Roboto, system-ui, sans-serif;
-  font-weight: 800;
+  font-family: "Helvetica Neue", Helvetica, Roboto, "Segoe UI", Arial, sans-serif;
+  font-weight: 700;
   text-align: center;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -37,113 +33,58 @@ main {
   pointer-events: none;
 }
 
-/* Black on black: only visible as a dimming of effects that pass behind the text. */
-main::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: min(100%, 75rem);
-  height: 80%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / .65) 45%, transparent);
-}
-
 h1 { display: flex; flex-direction: column; align-items: center; font-weight: inherit; }
 
-#greeting {
-  font-size: clamp(1.5rem, min(9vw, 11vh), 5.5rem);
-  line-height: 1.15;
+#greeting, #names {
+  font-size: clamp(1.6rem, min(9.5vw, 11vh), 5.5rem);
+  line-height: 1.1;
+  letter-spacing: -.04em;
   white-space: pre;
 }
 
-#greeting span { display: inline-block; }
+#greeting span, #names span { display: inline-block; }
+#names { color: var(--gold); }
 
+/* script.js draws the year on the canvas inside this box: 66 x 24 dots. */
 #year {
-  position: relative;
-  isolation: isolate;
+  --w: min(91vw, 125vh, 72rem);
   display: block;
-  font-size: clamp(5rem, min(34vw, 42vh), 26rem);
-  font-weight: 900;
-  line-height: 1;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Blurred copy of the year; only its opacity animates, so the glow stays cheap. */
-#year::before {
-  content: "2027";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+  width: var(--w);
+  height: calc(var(--w) * 24 / 66);
+  margin: calc(var(--w) * .035) 0 calc(var(--w) * .03);
+  font-size: calc(var(--w) * .42);
+  line-height: calc(var(--w) * 24 / 66);
   color: var(--gold);
-  filter: blur(.1em);
-  opacity: .4;
 }
 
-.digit {
-  display: inline-block;
-  background: linear-gradient(var(--gold-light) 15%, var(--gold) 50%, var(--gold-deep) 88%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* clip-path rather than overflow: hidden, which would move the baseline. */
-.slot { position: relative; display: inline-block; clip-path: inset(0 -.1em); }
-.six { position: absolute; top: 0; left: 0; transform: translateY(-100%); }
-
-#names {
-  margin-top: .15em;
-  padding: 0 .1em;
-  font-size: clamp(1.4rem, min(8vw, 9.5vh), 4.5rem);
-  line-height: 1.25;
-  background: linear-gradient(100deg, var(--gold) 40%, #fff 50%, var(--gold) 60%) 100% 0 / 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+.dots #year { color: transparent; }
 
 #hint {
   position: fixed;
-  inset: auto 0 calc(1rem + env(safe-area-inset-bottom));
-  font-size: .8rem;
-  font-weight: 500;
-  letter-spacing: .08em;
+  inset: auto 0 calc(1.25rem + env(safe-area-inset-bottom));
+  font-size: .85rem;
+  font-weight: 400;
   color: rgb(255 255 255 / .5);
   pointer-events: none;
   display: none;
 }
 
-/* ---- Motion: script.js adds .on / .land as each beat arrives ---- */
+/* ---- Motion: script.js adds .on as each beat arrives ---- */
 
-.motion #greeting span,
-.motion #year,
-.motion #year::before,
-.motion #names,
-.motion #hint { opacity: 0; }
-
+.motion #greeting span, .motion #names, .motion #hint { opacity: 0; }
 .motion #hint { display: block; }
-.motion .six { transform: none; }
-.motion .seven { transform: translateY(100%); }
 
 .motion #greeting.on span {
-  animation: rise .45s calc(var(--i) * .045s) cubic-bezier(.2, .8, .3, 1) both;
+  animation: rise .45s calc(var(--i) * .042s) cubic-bezier(.2, .8, .3, 1) both;
 }
-.motion #year.on { animation: fade .3s ease-out both; }
-.motion #year.roll .six { animation: roll-out .5s cubic-bezier(.6, 0, .3, 1) both; }
-.motion #year.roll .seven { animation: roll-in .5s cubic-bezier(.6, 0, .3, 1) both; }
-.motion #year.land { opacity: 1; animation: pulse .9s ease-out; }
-.motion #year.land::before { animation: glow 1.6s ease-out both; }
-.motion #names.on { animation: fade .8s ease-out both, shimmer 3.5s linear infinite; }
+.motion #names.on { animation: fade .6s ease-out both; }
+.motion #names.on span { animation: glint 4s calc(var(--i) * .06s) linear infinite; }
 .motion #hint.on { animation: fade 1s ease-out both; }
 .motion #hint.off { animation: fade-out .6s ease-out both; }
 
-.motion.paused *, .motion.paused *::before { animation-play-state: paused !important; }
+.motion.paused * { animation-play-state: paused !important; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes roll-out { from { transform: none; } to { transform: translateY(-100%); } }
-@keyframes roll-in { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes pulse { 0%, 100% { transform: none; } 25% { transform: scale(1.08); } }
-@keyframes glow { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: .4; } }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes glint { 0%, 12%, 100% { color: var(--gold); } 5% { color: #fff; } }
