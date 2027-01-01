@@ -112,51 +112,58 @@
   // ---- Martin, standing: 22 x 29, drawn from his photo ----
 
   const MARTIN = [
-    '........h.hH.hh.......',
-    '.....hH.HHhHHHhHh.h...',
-    '....hHHhHHHHhHHHHhHh..',
-    '...HHhHHHhHHHHhHHHhHH.',
-    '...hHHHhHHHSHHHHhHHHh.',
-    '...HHHHSSHSSSSSSHHhHH.',
-    '...hHHSSSSSSSSSSHHHh..',
-    '....HHSHHHSSHHHSHHH...',
-    '....HSSSSSSSSSSSSHH...',
+    '......CCCCCCCCCC......',
+    '.....CCCCCCCCCCCC.....',
+    '....cCCCCCPPCCCCCm....',
+    '....cCCCCPPPPCCCCm....',
+    '....cCCCPPPPPPCCCm....',
+    '....cCCCCCCCCCCCCm....',
+    '...bbbbbbbbbbbbbbbb...',
+    '...bBBBBBBBBBBBBBBb...',
+    '....HSSSSSSSSSSSSH....',
     '...SSSSWKSSSSWKSSSS...',
     '...SsSSKKSssSKKSSsS...',
     '...SSSSSSSssSSSSSSS...',
     '....HSsSSSSSSSSsSH....',
-    '....HSrWWWWWWWWrSH....',
-    '...hHHSrWWWWWWrSHHh...',
-    '...HhHSSSrrrrSSSHhH...',
-    '...hH.hSSSSSSSSh.Hh...',
+    '....HSSrWWWWWWrSSH....',
+    '...hHHSSrWWWWrSSHHh...',
+    '...HhHSSSSrrSSSSHhH...',
+    '...hH..SSSSSSSS..Hh...',
     '....h...sSSSSs...h....',
-    '......LLLSSSSLLL......',
-    '....LLLlLSggSLlLLL....',
-    '...LLdLLlLSSLlLLdLL...',
-    '...LLLLLdlLLdLLLLdL...',
-    '...LdLLLLLlLLdLLLLL...',
-    '...SSLLdLLlLLLLdLSS...',
-    '...SSLLLLLlLdLLLLSS...',
+    '......GTTSSSSTTG......',
+    '....GGGTxSSSSxTGGG....',
+    '...GGGGGExSSxEGGGGG...',
+    '...GGgGGGEEEEGGGgGG...',
+    '...GGgGGGGEEGGGGgGG...',
+    '...GGgGGGGoGGgggGgG...',
+    '...GGgGGGGoGGGGGgGG...',
+    '...SSgGGGGGGGGGGgSS...',
     '...SS.jjjjjjjjjj.SS...',
-    '......jjjjJJjjjj......',
     '......jjjj..jjjj......',
-    '.....bbbbb..bbbbb.....',
+    '.....uuuuu..uuuuu.....',
   ];
   const MARTIN_COLORS = {
-    h: '#86707f', // lighter curls, for the same reason as Scout's outline
+    C: '#3b3b47', // cap
+    c: '#70707f',
+    P: '#f0f0f0', // cap badge
+    m: '#585866',
+    b: '#5a5a69',
+    B: '#24242c',
     H: '#3a2e36',
     S: '#dfa06c',
-    s: '#bd7c4e',
-    r: '#a04a40',
     W: '#ffffff',
     K: '#1a0f0c',
-    L: '#eeeef4',
-    l: '#b9bccf',
-    d: '#8f98c4', // dots on the shirt
-    g: '#ffc400', // chain
-    j: '#3f62a0',
-    J: '#2b4678',
-    b: '#8a5630',
+    s: '#bd7c4e',
+    r: '#a04a40',
+    h: '#86707f', // lighter curls, for the same reason as Scout's outline
+    G: '#5f6b42', // flannel
+    T: '#b9814c', // collar lining
+    x: '#e4e8f0', // chain
+    E: '#747b8c', // t-shirt
+    g: '#434c2f',
+    o: '#d6d0b0',
+    j: '#7ea2d0',
+    u: '#8a5630',
   };
 
   const FRIENDS_WAIT = 6; // seconds after the first tap
