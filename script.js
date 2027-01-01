@@ -109,47 +109,53 @@
   };
   const TAIL = [[[18, 19], [19, 18], [20, 17], [20, 16]], [[18, 19], [19, 19], [20, 18], [21, 18]]];
 
-  // ---- Martin, standing: 16 x 26, drawn from his photo ----
+  // ---- Martin, standing: 22 x 29, drawn from his photo ----
 
   const MARTIN = [
-    '....hh.hhh.h....',
-    '...hHHhHHHhHh...',
-    '..hHHHHHHHHHHh..',
-    '..hHHSSSSSSHHh..',
-    '..hHHHSSSSHHHh..',
-    '..hSSSSSSSSSSh..',
-    '.SHSWKSSSSKWSHS.',
-    '.SsSSSSssSSSSsS.',
-    '..hSrWWWWWWrSh..',
-    '..hSSrWWWWrSSh..',
-    '...hSSSSSSSSh...',
-    '.....sSSSSs.....',
-    '...NNWWSSWWNN...',
-    '..NNNWWttWWNNN..',
-    '.NNNNnWttWnNNNN.',
-    '.NNNNnWttWnNNNN.',
-    '.NnNNNnttnNNNnN.',
-    '.NnNNNNnnNNNNnN.',
-    '.NnNNNNnNNNNNnN.',
-    '.NNnNNSSSSNNnNN.',
-    '..NNnWSSSSWnNN..',
-    '...NNNSSSSNNN...',
-    '...NNNNnnNNNN...',
-    '...NNNN..NNNN...',
-    '...NNNN..NNNN...',
-    '..bbbbb..bbbbb..',
+    '........h.hH.hh.......',
+    '.....hH.HHhHHHhHh.h...',
+    '....hHHhHHHHhHHHHhHh..',
+    '...HHhHHHhHHHHhHHHhHH.',
+    '...hHHHhHHHSHHHHhHHHh.',
+    '...HHHHSSHSSSSSSHHhHH.',
+    '...hHHSSSSSSSSSSHHHh..',
+    '....HHSHHHSSHHHSHHH...',
+    '....HSSSSSSSSSSSSHH...',
+    '...SSSSWKSSSSWKSSSS...',
+    '...SsSSKKSssSKKSSsS...',
+    '...SSSSSSSssSSSSSSS...',
+    '....HSsSSSSSSSSsSH....',
+    '....HSrWWWWWWWWrSH....',
+    '...hHHSrWWWWWWrSHHh...',
+    '...HhHSSSrrrrSSSHhH...',
+    '...hH.hSSSSSSSSh.Hh...',
+    '....h...sSSSSs...h....',
+    '......LLLSSSSLLL......',
+    '....LLLlLSggSLlLLL....',
+    '...LLdLLlLSSLlLLdLL...',
+    '...LLLLLdlLLdLLLLdL...',
+    '...LdLLLLLlLLdLLLLL...',
+    '...SSLLdLLlLLLLdLSS...',
+    '...SSLLLLLlLdLLLLSS...',
+    '...SS.jjjjjjjjjj.SS...',
+    '......jjjjJJjjjj......',
+    '......jjjj..jjjj......',
+    '.....bbbbb..bbbbb.....',
   ];
   const MARTIN_COLORS = {
-    h: '#75606a', // lighter curls around the edge, for the same reason as Scout's outline
-    H: '#2c2126',
-    S: '#dc9c66',
-    s: '#b97848',
-    r: '#8f3f34',
+    h: '#86707f', // lighter curls, for the same reason as Scout's outline
+    H: '#3a2e36',
+    S: '#dfa06c',
+    s: '#bd7c4e',
+    r: '#a04a40',
     W: '#ffffff',
-    K: '#000000',
-    N: '#3160b4',
-    n: '#1f3f7e',
-    t: '#142750',
+    K: '#1a0f0c',
+    L: '#eeeef4',
+    l: '#b9bccf',
+    d: '#8f98c4', // dots on the shirt
+    g: '#ffc400', // chain
+    j: '#3f62a0',
+    J: '#2b4678',
     b: '#8a5630',
   };
 
@@ -236,10 +242,10 @@
 
     // Martin stands on the first 2 and Scout sits on the 7. If the greeting is
     // in their way it moves up.
-    martin = { x: year.left + 3 * blockW - 8, y: year.top - MARTIN.length, width: 16 };
+    martin = { x: year.left + 3 * blockW - 11, y: year.top - MARTIN.length, width: 22 };
     scout = { x: year.left + 24 * blockW - 10, y: year.top - SCOUT.length, width: 22 };
     const columns = greeting.map((p) => p.x);
-    const crowded = Math.min(...columns) <= martin.x + 17 || Math.max(...columns) >= scout.x - 2;
+    const crowded = Math.min(...columns) <= martin.x + martin.width || Math.max(...columns) >= scout.x - 2;
     lift = crowded ? MARTIN.length + 3 - gap : 0;
 
     silos = [0.1, 0.5, 0.9].map((at) => Math.round(width * at));
@@ -360,7 +366,7 @@
     const age = friendsAge();
     const wagging = motion && (age % 5 < 2.5 || musicStart !== null);
     const tail = TAIL[wagging ? Math.floor(Math.max(age, 0) * 8) % 2 : 0];
-    drawFriend(MARTIN, MARTIN_COLORS, martin, { eyeRows: [6], eyelid: 's', blinkEvery: 4.1 });
+    drawFriend(MARTIN, MARTIN_COLORS, martin, { eyeRows: [9, 10], eyelid: 's', blinkEvery: 4.1 });
     drawFriend(SCOUT, SCOUT_COLORS, scout, {
       eyeRows: [5, 6],
       eyelid: 'B',
