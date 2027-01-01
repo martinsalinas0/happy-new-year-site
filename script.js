@@ -108,7 +108,53 @@
     K: '#000000',
   };
   const TAIL = [[[18, 19], [19, 18], [20, 17], [20, 16]], [[18, 19], [19, 19], [20, 18], [21, 18]]];
-  const SCOUT_WAIT = 10; // seconds after the first tap
+
+  // ---- Martin, standing: 16 x 26, drawn from his photo ----
+
+  const MARTIN = [
+    '....hh.hhh.h....',
+    '...hHHhHHHhHh...',
+    '..hHHHHHHHHHHh..',
+    '..hHHSSSSSSHHh..',
+    '..hHHHSSSSHHHh..',
+    '..hSSSSSSSSSSh..',
+    '.SHSWKSSSSKWSHS.',
+    '.SsSSSSssSSSSsS.',
+    '..hSrWWWWWWrSh..',
+    '..hSSrWWWWrSSh..',
+    '...hSSSSSSSSh...',
+    '.....sSSSSs.....',
+    '...NNWWSSWWNN...',
+    '..NNNWWttWWNNN..',
+    '.NNNNnWttWnNNNN.',
+    '.NNNNnWttWnNNNN.',
+    '.NnNNNnttnNNNnN.',
+    '.NnNNNNnnNNNNnN.',
+    '.NnNNNNnNNNNNnN.',
+    '.NNnNNSSSSNNnNN.',
+    '..NNnWSSSSWnNN..',
+    '...NNNSSSSNNN...',
+    '...NNNNnnNNNN...',
+    '...NNNN..NNNN...',
+    '...NNNN..NNNN...',
+    '..bbbbb..bbbbb..',
+  ];
+  const MARTIN_COLORS = {
+    h: '#75606a', // lighter curls around the edge, for the same reason as Scout's outline
+    H: '#2c2126',
+    S: '#dc9c66',
+    s: '#b97848',
+    r: '#8f3f34',
+    W: '#ffffff',
+    K: '#000000',
+    N: '#3160b4',
+    n: '#1f3f7e',
+    t: '#142750',
+    b: '#8a5630',
+  };
+
+  const FRIENDS_WAIT = 6; // seconds after the first tap
+  const MUSIC_WAIT = 13;
 
   const glyphWidth = (letter) => (letter === ' ' ? 4 : Math.max(...FONT[letter].map((line) => line.length)) + 1);
   const textWidth = (text) => [...text].reduce((sum, letter) => sum + glyphWidth(letter), -1);
@@ -139,8 +185,9 @@
   let groundY = 0;
   let maxParticles = 0;
   let time = motion ? 0 : 60; // seconds of visible playback; stops while the tab is hidden
-  let greeting, names, hint, year, scout, silos, buildings, stars, solid;
+  let greeting, names, hint, year, scout, martin, lift, silos, buildings, stars, solid;
   let tappedAt = null; // time of the first tap
+  let musicStart = null; // on the audio clock
   let confetti = [];
   let sparks = [];
   let missiles = [];
@@ -187,10 +234,13 @@
     names = signOff.flatMap((line, i) => setText(line, year.top + year.height + gap + i * lineHeight));
     hint = setText(TEXT.hint, groundY + 2);
 
-    // Scout sits centered on the 7. If the greeting is in her way it moves up.
-    scout = { x: year.left + 24 * blockW - 10, y: year.top - SCOUT.length };
-    const greetingRight = Math.max(...greeting.map((p) => p.x));
-    scout.lift = greetingRight >= scout.x - 2 ? SCOUT.length + 3 - gap : 0;
+    // Martin stands on the first 2 and Scout sits on the 7. If the greeting is
+    // in their way it moves up.
+    martin = { x: year.left + 3 * blockW - 8, y: year.top - MARTIN.length, width: 16 };
+    scout = { x: year.left + 24 * blockW - 10, y: year.top - SCOUT.length, width: 22 };
+    const columns = greeting.map((p) => p.x);
+    const crowded = Math.min(...columns) <= martin.x + 17 || Math.max(...columns) >= scout.x - 2;
+    lift = crowded ? MARTIN.length + 3 - gap : 0;
 
     silos = [0.1, 0.5, 0.9].map((at) => Math.round(width * at));
     buildings = [];
@@ -276,42 +326,56 @@
     dot(0, groundY + sink, GROUND, width, height - groundY);
   }
 
-  // Seconds since Scout's entrance began; negative until then.
-  const scoutAge = () => {
+  // Seconds since Martin and Scout's entrance began; negative until then.
+  const friendsAge = () => {
     if (!motion) return 60;
-    return tappedAt === null ? -1 : time - tappedAt - SCOUT_WAIT;
+    return tappedAt === null ? -1 : time - tappedAt - FRIENDS_WAIT;
   };
 
-  function drawScout() {
-    const age = scoutAge();
+  // Springs up from behind the digit, overshoots, and lands on top of it.
+  function drawFriend(sprite, colors, spot, { eyeRows, eyelid, blinkEvery, extras = [] }) {
+    const age = friendsAge();
     if (age < 0) return;
-    // Springs up from behind the 7, overshoots, and lands sitting on it.
     const t = clamp01(age / 0.6);
-    const tall = SCOUT.length;
-    const drop = Math.round(t < 0.6 ? tall - (tall + 6) * Math.sin((t / 0.6) * (Math.PI / 2)) : -6 * (1 - ((t - 0.6) / 0.4) ** 2));
+    const tall = sprite.length;
+    const drop = t < 0.6
+      ? tall - (tall + 6) * Math.sin((t / 0.6) * (Math.PI / 2))
+      : -6 * (1 - ((t - 0.6) / 0.4) ** 2);
+    const top = spot.y + Math.round(drop) - danceStep();
     const put = (col, row, color) => {
-      const y = scout.y + row + drop;
-      if (y < year.top) dot(scout.x + col, y, color);
+      if (top + row < year.top) dot(spot.x + col, top + row, color);
     };
-    const wagging = motion && age % 5 < 2.5;
-    for (const [col, row] of TAIL[wagging ? Math.floor(age * 8) % 2 : 0]) put(col, row, SCOUT_COLORS.O);
-    const blinking = motion && age > 1 && age % 3.4 < 0.14;
-    SCOUT.forEach((line, row) => {
+    for (const [col, row, color] of extras) put(col, row, color);
+    const blinking = motion && age > 1 && age % blinkEvery < 0.14;
+    sprite.forEach((line, row) => {
       [...line].forEach((key, col) => {
         if (key === '.') return;
-        const eye = (row === 5 || row === 6) && (key === 'W' || key === 'K');
-        put(col, row, SCOUT_COLORS[blinking && eye ? 'B' : key]);
+        const eye = eyeRows.includes(row) && (key === 'W' || key === 'K');
+        put(col, row, colors[blinking && eye ? eyelid : key]);
       });
     });
   }
 
+  function drawFriends() {
+    const age = friendsAge();
+    const wagging = motion && (age % 5 < 2.5 || musicStart !== null);
+    const tail = TAIL[wagging ? Math.floor(Math.max(age, 0) * 8) % 2 : 0];
+    drawFriend(MARTIN, MARTIN_COLORS, martin, { eyeRows: [6], eyelid: 's', blinkEvery: 4.1 });
+    drawFriend(SCOUT, SCOUT_COLORS, scout, {
+      eyeRows: [5, 6],
+      eyelid: 'B',
+      blinkEvery: 3.4,
+      extras: tail.map(([col, row]) => [col, row, SCOUT_COLORS.O]),
+    });
+  }
+
   function drawGreeting() {
-    const lift = Math.round(scout.lift * clamp01((scoutAge() + 0.4) / 0.4));
+    const raised = Math.round(lift * clamp01((friendsAge() + 0.4) / 0.4));
     for (const p of greeting) {
       const t = (time - 0.5 - p.index * 0.045) / 0.35;
       if (t < 0) continue;
       const rise = Math.round((1 - clamp01(t)) ** 2 * 7);
-      dot(p.x, p.y + rise - lift, shade(WHITE, 1 - t));
+      dot(p.x, p.y + rise - raised, shade(WHITE, 1 - t));
     }
   }
 
@@ -581,21 +645,23 @@
     wave.stop(at + length);
   }
 
-  function boom(length, volume) {
+  function noise(length, volume, type, from, to, delay = 0) {
     if (!audible()) return;
-    const at = audio.currentTime;
-    const noise = audio.createBufferSource();
-    noise.buffer = noiseBuffer;
-    noise.loop = true;
+    const at = audio.currentTime + delay;
+    const source = audio.createBufferSource();
+    source.buffer = noiseBuffer;
+    source.loop = true;
     const filter = audio.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(3200, at);
-    filter.frequency.exponentialRampToValueAtTime(120, at + length);
-    noise.connect(filter);
+    filter.type = type;
+    filter.frequency.setValueAtTime(from, at);
+    filter.frequency.exponentialRampToValueAtTime(to, at + length);
+    source.connect(filter);
     filter.connect(envelope(at, length, volume));
-    noise.start(at, Math.random() * 0.5);
-    noise.stop(at + length);
+    source.start(at, Math.random() * 0.5);
+    source.stop(at + length);
   }
+
+  const boom = (length, volume) => noise(length, volume, 'lowpass', 3200, 120);
 
   function fanfare() {
     if (!audible()) return;
@@ -610,6 +676,62 @@
   function bark(delay) {
     beep(420, 760, 0.05, 0.2, delay);
     beep(760, 210, 0.11, 0.22, delay + 0.05);
+  }
+
+  // ---- Music: an original disco tune, 8 bars played four times ----
+
+  const STEP = 60 / 118 / 4; // a sixteenth note at 118 beats per minute
+  const BAR = STEP * 16;
+  const SONG_BARS = 32;
+  const pitchOf = (midi) => 440 * 2 ** ((midi - 69) / 12);
+
+  // Notes are MIDI numbers; 0 is a rest.
+  const SONG = [
+    { bass: 41, chord: [65, 69, 72], tune: [69, 0, 72, 0, 0, 69, 0, 72, 74, 0, 72, 0, 69, 0, 0, 0] },
+    { bass: 43, chord: [67, 71, 74], tune: [71, 0, 74, 0, 0, 71, 0, 74, 76, 0, 74, 0, 71, 0, 0, 0] },
+    { bass: 40, chord: [64, 67, 71], tune: [67, 0, 71, 0, 74, 0, 71, 0, 67, 0, 0, 76, 0, 74, 0, 0] },
+    { bass: 45, chord: [64, 69, 72], tune: [72, 0, 0, 71, 0, 0, 69, 0, 0, 0, 0, 0, 76, 0, 76, 0] },
+    { bass: 41, chord: [65, 69, 72], tune: [77, 0, 76, 0, 72, 0, 0, 69, 0, 0, 72, 0, 74, 0, 0, 0] },
+    { bass: 43, chord: [67, 71, 74], tune: [74, 0, 76, 0, 79, 0, 0, 76, 0, 0, 74, 0, 71, 0, 0, 0] },
+    { bass: 36, chord: [64, 67, 72], tune: [72, 0, 76, 0, 79, 0, 76, 0, 72, 0, 0, 0, 79, 0, 0, 0] },
+    { bass: 36, chord: [64, 67, 72], tune: [76, 0, 0, 72, 0, 0, 67, 0, 72, 0, 0, 0, 0, 0, 0, 0] },
+  ];
+  let barsQueued = 0;
+
+  function queueBar(index, delay) {
+    const { bass, chord, tune } = SONG[index % SONG.length];
+    for (let step = 0; step < 16; step++) {
+      const at = delay + step * STEP;
+      if (step % 4 === 0) beep(150, 45, 0.12, 0.2, at); // kick
+      if (step % 8 === 4) noise(0.12, 0.14, 'bandpass', 1800, 1200, at); // snare
+      if (step % 4 === 2) noise(0.05, 0.07, 'highpass', 6000, 7000, at); // hi-hat
+      if (step % 2 === 0) { // bass bouncing between octaves
+        const note = pitchOf(step % 4 === 0 ? bass : bass + 12);
+        beep(note, note, 0.14, 0.11, at);
+      }
+      if (step % 8 === 2 || step % 8 === 5) {
+        for (const midi of chord) beep(pitchOf(midi), pitchOf(midi), 0.09, 0.025, at);
+      }
+      if (tune[step]) beep(pitchOf(tune[step]), pitchOf(tune[step]), 0.2, 0.075, at);
+    }
+  }
+
+  // Queues each bar shortly before it is due, on the audio clock, so the beat
+  // stays steady even if the picture stutters.
+  function stepMusic() {
+    if (tappedAt === null || time < tappedAt + MUSIC_WAIT || !audible()) return;
+    if (musicStart === null) musicStart = audio.currentTime + 0.1;
+    if (barsQueued < SONG_BARS) {
+      const due = musicStart + barsQueued * BAR - audio.currentTime;
+      if (due < 0.3) queueBar(barsQueued++, Math.max(due, 0));
+    }
+  }
+
+  // Martin and Scout bob on the beat while the music plays.
+  function danceStep() {
+    if (musicStart === null) return 0;
+    const beats = (audio.currentTime - musicStart) / (STEP * 4);
+    return beats >= 0 && beats < SONG_BARS * 4 && beats % 1 < 0.4 ? 1 : 0;
   }
 
   const cues = [
@@ -632,7 +754,7 @@
   // ---- Sequence and loop ----
 
   let burstDone = false;
-  let scoutLanded = false;
+  let friendsArrived = false;
   let nextRocket = 3.5;
   let nextFlake = 3.5;
 
@@ -642,19 +764,21 @@
       burstDone = true;
       sideBurst();
     }
-    if (!scoutLanded && scoutAge() >= 0) {
-      scoutLanded = true;
+    if (!friendsArrived && friendsAge() >= 0) {
+      friendsArrived = true;
       beep(200, 900, 0.3, 0.12); // boing
       bark(0.65);
       bark(0.95);
-      for (const c of confetti) { // sweep the confetti off her seat
-        if (c.rest !== null && c.x >= scout.x - 2 && c.x < scout.x + 24 && c.y < year.top) {
+      for (const c of confetti) { // sweep the confetti off their spots
+        const inTheWay = [martin, scout].some((spot) => c.x >= spot.x - 2 && c.x < spot.x + spot.width + 2);
+        if (c.rest !== null && inTheWay && c.y < year.top) {
           c.rest = null;
           c.vx = rand(-60, 60);
           c.vy = -rand(50, 100);
         }
       }
     }
+    stepMusic();
     if (time >= nextRocket) {
       launch(width * rand(0.1, 0.9), height * rand(0.08, 0.5), false);
       nextRocket = time + rand(1, 2);
@@ -676,7 +800,7 @@
     stepConfetti(dt);
     drawGreeting(); // text last, so the effects always pass behind it
     drawYear();
-    drawScout();
+    drawFriends();
     drawNames();
     drawHint();
   }
