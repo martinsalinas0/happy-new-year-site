@@ -166,8 +166,7 @@
     u: '#8a5630',
   };
 
-  const FRIENDS_WAIT = 6; // seconds after the first tap
-  const MUSIC_WAIT = 13;
+  const PARTY_WAIT = 5; // seconds from the first tap to the music and Martin and Scout's entrance
 
   const glyphWidth = (letter) => (letter === ' ' ? 4 : Math.max(...FONT[letter].map((line) => line.length)) + 1);
   const textWidth = (text) => [...text].reduce((sum, letter) => sum + glyphWidth(letter), -1);
@@ -342,7 +341,7 @@
   // Seconds since Martin and Scout's entrance began; negative until then.
   const friendsAge = () => {
     if (!motion) return 60;
-    return tappedAt === null ? -1 : time - tappedAt - FRIENDS_WAIT;
+    return tappedAt === null ? -1 : time - tappedAt - PARTY_WAIT;
   };
 
   // Springs up from behind the digit, overshoots, and lands on top of it.
@@ -732,7 +731,7 @@
   // Queues each bar shortly before it is due, on the audio clock, so the beat
   // stays steady even if the picture stutters.
   function stepMusic() {
-    if (tappedAt === null || time < tappedAt + MUSIC_WAIT || !audible()) return;
+    if (tappedAt === null || time < tappedAt + PARTY_WAIT || !audible()) return;
     if (musicStart === null) musicStart = audio.currentTime + 0.1;
     if (barsQueued < SONG_BARS) {
       const due = musicStart + barsQueued * BAR - audio.currentTime;
