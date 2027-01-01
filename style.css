@@ -50,7 +50,7 @@ main {
 }
 
 h1 { font-size: inherit; }
-#greeting, #names { font-size: clamp(1.5rem, 8vw, 5rem); line-height: 1.2; letter-spacing: -.02em; }
+#greeting, #names { font-size: clamp(1.25rem, 6.5vw, 5rem); line-height: 1.2; letter-spacing: -.02em; }
 #year { display: block; font-size: clamp(5rem, min(34vw, 42vh), 22rem); line-height: 1.1; letter-spacing: -.02em; }
 #year, #names { color: var(--gold); }
 #hint { position: fixed; inset: auto 0 1rem; display: none; }

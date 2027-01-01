@@ -32,7 +32,7 @@
   const YEAR_BANDS = ['#ffffff', '#fff08a', '#ffe03a', '#ffc400', '#ffc400', '#ffa800', '#ff8800', '#ff6a00'];
   const GROUND = '#1414a8';
   const BUILDING = '#0c0c6e';
-  const HINT = ['#8c8cff', '#5050d8', '#2c2cb8'];
+  const HINT = ['#ffe03a', '#b39a50', '#5c5480'];
 
   const shade = (ramp, t) => ramp[Math.min(Math.floor(clamp01(t) * 3), 2)];
 
@@ -45,12 +45,14 @@
     Y: ['##..##', '##..##', '##..##', '.####.', '..##..', '..##..', '..##..'],
     M: ['##...##', '###.###', '#######', '#######', '##.#.##', '##...##', '##...##'],
     S: ['.#####.', '##...##', '##.....', '.#####.', '.....##', '##...##', '.#####.'],
-    '&': ['..###..', '.##.##.', '..###..', '.###.##', '##.###.', '##..##.', '.###.##'],
     a: [...LOW, '.####.', '....##', '.#####', '##..##', '.#####'],
     c: [...LOW, '.####.', '##..##', '##....', '##..##', '.####.'],
+    d: ['....##', '....##', '.#####', '##..##', '##..##', '##..##', '.#####'],
     e: [...LOW, '.####.', '##..##', '######', '##....', '.####.'],
+    f: ['..###', '.##..', '#####', '.##..', '.##..', '.##..', '.##..'],
     h: ['##....', '##....', '#####.', '##..##', '##..##', '##..##', '##..##'],
     i: ['##', '..', '##', '##', '##', '##', '##'],
+    m: [...LOW, '######.', '##.#.##', '##.#.##', '##.#.##', '##.#.##'],
     n: [...LOW, '#####.', '##..##', '##..##', '##..##', '##..##'],
     o: [...LOW, '.####.', '##..##', '##..##', '##..##', '.####.'],
     p: [...LOW, '#####.', '##..##', '##..##', '##..##', '#####.', '##....', '##....'],
@@ -68,24 +70,22 @@
     7: ['######', '##..##', '....##', '...##.', '..##..', '..##..', '..##..', '..##..'],
   };
 
+  const glyphWidth = (letter) => (letter === ' ' ? 4 : Math.max(...FONT[letter].map((line) => line.length)) + 1);
+  const textWidth = (text) => [...text].reduce((sum, letter) => sum + glyphWidth(letter), -1);
+
   // Text as a list of lit pixels, centered on the screen.
   function setText(text, top) {
     const pixels = [];
     let x = 0;
     [...text].forEach((letter, index) => {
-      if (letter === ' ') {
-        x += 4;
-        return;
-      }
-      const glyph = FONT[letter];
-      glyph.forEach((line, row) => {
+      (FONT[letter] || []).forEach((line, row) => {
         [...line].forEach((dot, col) => {
           if (dot === '#') pixels.push({ x: x + col, y: top + row, index });
         });
       });
-      x += Math.max(...glyph.map((line) => line.length)) + 1;
+      x += glyphWidth(letter);
     });
-    const left = Math.round((width - x + 1) / 2);
+    const left = Math.round((width - textWidth(text)) / 2);
     for (const p of pixels) p.x += left;
     return pixels;
   }
@@ -126,7 +126,14 @@
     const blockW = Math.min(Math.floor((width - 10) / 27), 6);
     const blockH = height > width * 1.3 ? 6 : 5;
     const gap = 8;
-    const total = 9 + gap + blockH * 8 + gap + 7;
+    // On narrow screens the first word of the sign-off gets its own line.
+    const lineHeight = 11;
+    const space = TEXT.names.indexOf(' ');
+    const signOff = textWidth(TEXT.names) <= width - 8
+      ? [TEXT.names]
+      : [TEXT.names.slice(0, space), TEXT.names.slice(space + 1)];
+    const signOffHeight = 7 + (signOff.length - 1) * lineHeight;
+    const total = 9 + gap + blockH * 8 + gap + signOffHeight;
     const top = Math.round((groundY - 14 - total) / 2);
     year = {
       blockW,
@@ -136,12 +143,12 @@
       top: top + 9 + gap,
     };
     greeting = setText(TEXT.greeting, top);
-    names = setText(TEXT.names, year.top + year.height + gap);
+    names = signOff.flatMap((line, i) => setText(line, year.top + year.height + gap + i * lineHeight));
     hint = setText(TEXT.hint, groundY + 2);
 
     silos = [0.1, 0.5, 0.9].map((at) => Math.round(width * at));
     buildings = [];
-    const tallest = Math.min(24, groundY - (year.top + year.height + gap + 7) - 6);
+    const tallest = Math.min(24, groundY - (year.top + year.height + gap + signOffHeight) - 6);
     for (let x = -3; x < width;) {
       const w = Math.round(rand(7, 14));
       if (!silos.some((s) => x < s + 6 && x + w > s - 6)) {
@@ -269,7 +276,7 @@
     const t = (time - 3) / 0.5;
     if (t < 0) return;
     const glint = motion ? ((time - 3.3) % 4) * 90 : -99;
-    const left = names[0].x;
+    const left = Math.min(...names.map((p) => p.x));
     for (const p of names) {
       const lit = Math.abs(p.x - left + (p.y - names[0].y) - glint) < 4;
       dot(p.x, p.y, lit ? '#ffffff' : shade(GOLD, 1 - t));
@@ -282,7 +289,9 @@
     if (!motion || time < 3.5) return;
     const gone = tappedAt === null ? 0 : (time - Math.max(tappedAt, 3.5)) / 0.6;
     if (gone >= 1 || (tappedAt !== null && tappedAt < 3.5)) return;
-    const color = tappedAt === null ? shade(HINT, 1 - (time - 3.5) / 0.6) : shade(HINT, gone);
+    // Blinks once a second, like INSERT COIN, until the first tap.
+    if (tappedAt === null && (time - 3.5) % 1 > 0.6) return;
+    const color = shade(HINT, gone);
     for (const p of hint) dot(p.x, p.y, color);
   }
 
@@ -314,6 +323,7 @@
 
   function explode({ x1: x, y1: y, tap, ramp }) {
     blasts.push({ x, y, age: 0, size: tap ? 9 : 7, ramp });
+    boom(tap ? 0.6 : 0.45, tap ? 0.5 : 0.14);
     const reach = Math.max(34, Math.min(width, height) * 0.28);
     for (const [ring, count] of [[1, 24], [0.65, 16], [0.32, 8]]) {
       for (let i = 0; i < count; i++) {
@@ -354,6 +364,7 @@
 
   function launch(x, y, tap) {
     const from = silos.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+    beep(tap ? 1400 : 300, tap ? 250 : 900, tap ? 0.16 : 0.7, tap ? 0.12 : 0.025);
     missiles.push({
       x0: tap ? from : pick(silos), y0: groundY - 5,
       x1: x, y1: y,
@@ -448,6 +459,97 @@
     });
   }
 
+  // ---- Sound: square waves and noise, made on the fly ----
+
+  // Browsers keep audio off until the visitor taps or clicks, unless they
+  // trust the site already. Until then every sound below is skipped.
+  let audio = null;
+  let speaker = null;
+  let noiseBuffer = null;
+  let fanfarePlayed = false;
+
+  function setUpAudio() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    audio = new AudioContext();
+    speaker = audio.createGain();
+    speaker.gain.value = 0.5;
+    const limiter = audio.createDynamicsCompressor();
+    speaker.connect(limiter);
+    limiter.connect(audio.destination);
+
+    // Each random value is held for a few samples, which gives the crunchy
+    // noise of an old sound chip.
+    noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = i % 8 ? data[i - 1] : Math.random() * 2 - 1;
+  }
+
+  const audible = () => audio !== null && audio.state === 'running' && !document.hidden;
+
+  function envelope(at, length, volume) {
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    gain.connect(speaker);
+    return gain;
+  }
+
+  function beep(from, to, length, volume, delay = 0) {
+    if (!audible()) return;
+    const at = audio.currentTime + delay;
+    const wave = audio.createOscillator();
+    wave.type = 'square';
+    wave.frequency.setValueAtTime(from, at);
+    wave.frequency.exponentialRampToValueAtTime(to, at + length);
+    wave.connect(envelope(at, length, volume));
+    wave.start(at);
+    wave.stop(at + length);
+  }
+
+  function boom(length, volume) {
+    if (!audible()) return;
+    const at = audio.currentTime;
+    const noise = audio.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3200, at);
+    filter.frequency.exponentialRampToValueAtTime(120, at + length);
+    noise.connect(filter);
+    filter.connect(envelope(at, length, volume));
+    noise.start(at, Math.random() * 0.5);
+    noise.stop(at + length);
+  }
+
+  function fanfare() {
+    if (!audible()) return;
+    fanfarePlayed = true;
+    // C E G C, G, then a held C major chord
+    [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3], [784, 0.45]].forEach(([note, delay]) => {
+      beep(note, note, 0.14, 0.16, delay);
+    });
+    for (const note of [523, 659, 784, 1047]) beep(note, note, 0.9, 0.08, 0.6);
+  }
+
+  const cues = [
+    ...[...TEXT.greeting].flatMap((letter, i) => (
+      letter === ' ' ? [] : [[0.5 + i * 0.045, () => beep(330 + i * 40, 330 + i * 40, 0.05, 0.1)]]
+    )),
+    [1.5, () => { beep(988, 988, 0.08, 0.14); beep(1319, 1319, 0.3, 0.14, 0.08); }], // coin
+    ...Array.from({ length: 8 }, (_, i) => [2 + i * 0.06, () => beep(180 + i * 30, 120, 0.04, 0.16)]),
+    [2.5, () => { boom(0.9, 0.5); fanfare(); }],
+  ];
+
+  function wakeAudio() {
+    if (!audio || audio.state === 'running') return;
+    audio.resume().then(() => {
+      // Sound was blocked during the intro, so the first tap gets the fanfare.
+      if (time > 2.5 && !fanfarePlayed) fanfare();
+    }).catch(() => {});
+  }
+
   // ---- Sequence and loop ----
 
   let burstDone = false;
@@ -455,6 +557,7 @@
   let nextFlake = 3.5;
 
   function runSequence() {
+    while (cues.length && time >= cues[0][0]) cues.shift()[1]();
     if (!burstDone && time >= 2.5) {
       burstDone = true;
       sideBurst();
@@ -511,9 +614,19 @@
 
   function syncVisibility() {
     cancelAnimationFrame(frameId);
-    if (document.hidden) return;
+    if (document.hidden) {
+      if (audio) audio.suspend();
+      return;
+    }
+    wakeAudio();
     last = 0;
     frameId = requestAnimationFrame(frame);
+  }
+
+  setUpAudio();
+  // On touch screens only the end of a tap counts as permission to play.
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) {
+    window.addEventListener(type, wakeAudio);
   }
 
   document.addEventListener('visibilitychange', syncVisibility);
